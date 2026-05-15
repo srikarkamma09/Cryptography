@@ -1,0 +1,311 @@
+\documentclass[12pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath, amssymb, amsfonts}
+\usepackage{graphicx}
+\usepackage{hyperref}
+\usepackage{geometry}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{titlesec}
+\usepackage{setspace}
+\usepackage{fancyhdr}
+
+% Page Geometry
+\geometry{
+    top=1in,
+    bottom=1in,
+    left=1.25in,
+    right=1.25in
+}
+
+% Header and Footer
+\pagestyle{fancy}
+\fancyhf{}
+\rhead{Cryptography Project Report}
+\lhead{Secure E2E Voting System}
+\cfoot{\thepage}
+
+\begin{document}
+
+% ---------------- TITLE PAGE ---------------- %
+\begin{titlepage}
+    \centering
+    \vspace*{2cm}
+    
+    {\Huge \textbf{Decentralized End-to-End Verifiable Voting System}}\\[0.5cm]
+    {\LARGE \textbf{Using Homomorphic Encryption \& Blockchain}}\\[2cm]
+    
+    {\Large \textbf{Course Project Report}}\\[0.5cm]
+    {\large Subject: Cryptography}\\[3cm]
+    
+    \textbf{Prepared by:}\\[0.2cm]
+    {\Large [Your Name]} \\[0.1cm]
+    {\large [Your Roll Number]} \\[2cm]
+    
+    \vfill
+    
+    {\large \textbf{Department of Computer Science}}\\[0.2cm]
+    {\large \textbf{[Your University Name]}}\\[0.2cm]
+    {\large \today}
+    
+\end{titlepage}
+
+\newpage
+\tableofcontents
+\newpage
+
+% ---------------- ABSTRACT ---------------- %
+\begin{abstract}
+\addcontentsline{toc}{section}{Abstract}
+Traditional electronic voting systems struggle to balance two inherently conflicting requirements: absolute voter anonymity and end-to-end (E2E) verifiability. This project presents a novel, decentralized electronic voting architecture that resolves this paradox by combining Paillier Homomorphic Encryption, Zero-Knowledge Proofs (ZKPs), and a Proof-of-Work (PoW) Blockchain. By utilizing additive homomorphic encryption, the proposed system enables the mathematical aggregation and tallying of encrypted votes directly on the ciphertexts without ever decrypting individual ballots, thereby mathematically guaranteeing strict voter privacy. Concurrently, the implementation of a decentralized distributed ledger ensures that no central authority, government body, or malicious actor can silently manipulate the election state or alter historical ballots. A core architectural innovation of this implementation is the conceptualization of the physical voting location itself—each individual physical voting booth acts as an independent, fully synchronized peer node within the decentralized blockchain network. Voters receive an anonymous cryptographic receipt mapped to the blockchain, allowing them to independently verify that their vote was successfully cast and counted without revealing their choice. This comprehensive report details the theoretical cryptographic primitives, the peer-to-peer architectural design, the step-by-step implementation methodology, and a rigorous security analysis of the developed system.
+\end{abstract}
+\newpage
+
+% ---------------- 1. INTRODUCTION ---------------- %
+\section{Introduction}
+
+\subsection{Problem Statement}
+In the modern digital era, the transition from legacy paper-based ballot systems to electronic voting machines (EVMs) and online voting portals has introduced severe security vulnerabilities, raising fundamental questions about election integrity. The primary challenge in applied cryptography for democratic elections is achieving \textbf{End-to-End (E2E) Verifiability} while strictly maintaining absolute \textbf{Voter Anonymity}.
+
+If an election authority publishes a transparent list of who voted for whom, public verifiability is achieved, but anonymity is destroyed, enabling widespread voter coercion and vote-buying. Conversely, if the authority publishes merely the final tally to preserve anonymity, public verifiability is entirely lost, forcing citizens to blindly trust the central authority and the proprietary software running on the voting machines. This fundamental dichotomy has stifled the adoption of secure digital voting globally. 
+
+Furthermore, centralized database architectures represent a single point of failure. A coordinated cyber-attack or an insider threat could silently alter database records, swaying the outcome of an election without leaving a detectable cryptographic trail.
+
+\subsection{Proposed Solution}
+We propose a cryptographically secure, decentralized electronic voting system that mathematically removes the need for blind trust in any central authority. The core innovations of this project include:
+\begin{itemize}
+    \item \textbf{Booth-as-a-Node Architecture:} A fundamental paradigm shift where each physical voting booth is treated as an independent peer node in a decentralized blockchain network. This ensures that no single booth or central server holds the master copy of the election ledger; instead, all booths must reach a cryptographic consensus.
+    \item \textbf{Paillier Homomorphic Encryption:} Utilized to encrypt ballots at the source such that they can be mathematically summed by untrusted nodes across the network without ever being decrypted.
+    \item \textbf{Decentralized Proof-of-Work (PoW) Blockchain:} A distributed peer-to-peer (P2P) ledger to ensure that the voting history is completely immutable. Once a block is mined by a booth node, it is permanently locked into the global chain.
+    \item \textbf{SHA-256 Cryptographic Hashing:} Extensively used for biometric authentication abstraction (ensuring raw fingerprints are never stored) and generating anonymous verification receipts.
+    \item \textbf{Zero-Knowledge Proofs (ZKPs):} Implemented to mathematically validate that an encrypted ballot is well-formed (e.g., contains exactly one vote and no negative values) without revealing the actual contents of the encrypted ballot.
+\end{itemize}
+
+% ---------------- 2. LITERATURE REVIEW ---------------- %
+\section{Literature Review}
+The quest for a secure electronic voting scheme has been a prominent topic in cryptographic research for over three decades. Early protocols relied heavily on Mix-Nets, first introduced by David Chaum in 1981. Chaum's Mix-Nets utilized layers of public-key encryption to anonymize the link between the sender and the message. While effective, Mix-Nets require a chain of independent mixing servers, and the failure or corruption of these servers can compromise the election.
+
+In the late 1990s, the focus shifted towards Homomorphic Encryption. The introduction of the Paillier Cryptosystem in 1999 provided a highly efficient additive homomorphic property, making it ideal for voting applications. Cramer, Gennaro, and Schoenmakers proposed a widely cited multi-authority election scheme based on homomorphic encryption, establishing the foundation for tallying without decryption.
+
+More recently, the advent of Blockchain technology, introduced by Satoshi Nakamoto in 2008, provided a novel solution to the public bulletin board problem. Instead of relying on a government server to host the public ledger, blockchain allows the ledger to be distributed globally. Modern systems like Helios (Adida, 2008) have successfully implemented web-based open-audit voting. Our proposed architecture builds upon these concepts by integrating the physical polling booth directly into the consensus mechanism of a decentralized blockchain network, thereby bridging the gap between physical precinct voting and cryptographic E2E verifiability.
+
+% ---------------- 2. SYSTEM METHODOLOGY ---------------- %
+\section{Complete System Methodology}
+The methodology of this decentralized voting architecture operates through seven distinct, mathematically isolated phases to ensure that a voter's identity is never linked to their ballot, yet the final tally remains 100\% verifiable.
+
+\subsection{Phase 1: System Initialization \& Key Distribution}
+Before the election begins, the Central Election Authority generates a \textbf{Master Paillier Keypair}. 
+\begin{itemize}
+    \item The \textbf{Public Key} $(n, g)$ is distributed securely to all 6 decentralized peer nodes (Booths) in the network. This allows any node to encrypt a vote.
+    \item The \textbf{Private Key} $(\lambda, \mu)$ is kept strictly offline by the Election Commission. This ensures that no individual booth, hacker, or node operator can ever decrypt a vote while the election is ongoing.
+\end{itemize}
+
+\subsection{Phase 2: Voter Authentication \& Identity Abstraction}
+When a citizen arrives at a booth, they input their Voter ID and scan their fingerprint. To protect biometric data, the system never stores the raw fingerprint. 
+\begin{itemize}
+    \item The system computes a \textbf{SHA-256 hash} of the fingerprint.
+    \item It checks the internal database to ensure the hash matches, the voter is at their correct assigned booth, and their voting status indicates they have not yet voted. 
+    \item Once authenticated, the Identity layer is completely stripped away. The voter enters the private booth, and their Voter ID is dropped from memory to prevent it from ever touching the blockchain.
+\end{itemize}
+
+\subsection{Phase 3: Ballot Generation \& Homomorphic Encryption}
+The voter selects a candidate (or NOTA) on the voting interface. This choice is mathematically translated into a unit vector.
+\begin{itemize}
+    \item Using the distributed Public Key, the system applies \textbf{Paillier Homomorphic Encryption} element-by-element to the vector. 
+    \item The plaintext transforms into massive, randomized cryptographic ciphertexts. 
+    \item \textit{Crucially, the raw plaintext vector is then securely wiped from the machine's memory.}
+\end{itemize}
+
+\subsection{Phase 4: ZKP and Payload Construction}
+Before the encrypted vote is submitted, the system must prove the vote is mathematically valid.
+\begin{itemize}
+    \item The system generates a \textbf{Zero-Knowledge Proof (ZKP)}. This mathematical signature proves that the encrypted array contains exactly one '1' and three '0's, without actually decrypting or revealing which index holds the '1'.
+    \item A salted, anonymous \textbf{Receipt ID} (a SHA-256 hash) is generated.
+    \item The final cryptographic payload is bundled, encapsulating the anonymous receipt identifier, the encrypted vote array, and the zero-knowledge proof.
+\end{itemize}
+
+\subsection{Phase 5: Proof-of-Work (PoW) \& Decentralized Consensus}
+The voting booth node constructs a new Block containing the payload.
+\begin{itemize}
+    \item The node begins the \textbf{Proof-of-Work mining process}, rapidly iterating a computational value until the hash of the block headers satisfies the network's difficulty target.
+    \item Once the cryptographic puzzle is solved, the block is appended to the local chain, and the transaction is considered atomically finalized.
+    \item The node immediately broadcasts this new block to the other peer nodes over the network. They independently verify the proofs before appending it to their own chains to achieve network consensus. 
+    \item Only after this succeeds is the voter's status in the database permanently updated to reflect their successful participation.
+\end{itemize}
+
+\subsection{Phase 6: E2E Verification \& Auditing}
+As the voter leaves, they are issued their anonymous cryptographic receipt. 
+\begin{itemize}
+    \item From any computer in the world, the voter can access the Verification Portal.
+    \item By inputting their receipt identifier, the portal iterates through the public blockchain blocks. 
+    \item If the hash is found within a valid block, the voter has independent, mathematical proof that their vote was successfully secured by the network, achieving \textbf{End-to-End (E2E) Verifiability} without breaking anonymity.
+\end{itemize}
+
+\subsection{Phase 7: Homomorphic Tallying \& Decryption}
+Once the election concludes, the Election Commission accesses the Tally Dashboard.
+\begin{itemize}
+    \item The system pulls every encrypted vote array from the blockchain.
+    \item Utilizing the Additive Homomorphic properties of the Paillier cryptosystem, the system mathematically adds the encrypted vectors together: $Enc(Vote_1) \times Enc(Vote_2) \dots \times Enc(Vote_N)$.
+    \item This results in a single, massively encrypted Aggregate Vector.
+    \item Finally, the Election Commission inputs the \textbf{Master Private Key}. The system decrypts the \textit{Aggregate Vector}, immediately revealing the final counts for Party A, Party B, Party C, and NOTA, without ever having decrypted a single individual's ballot.
+\end{itemize}
+
+% ---------------- 3. CRYPTOGRAPHIC FOUNDATIONS ---------------- %
+\section{Cryptographic Foundations}
+
+\subsection{Cryptographic Hashing (SHA-256)}
+A cryptographic hash function maps data of arbitrary size to a fixed-size bit string. In this system, SHA-256 (Secure Hash Algorithm 256-bit), formalized by NIST, is utilized extensively.
+SHA-256 provides three vital properties necessary for this application:
+1. \textbf{Pre-image resistance:} Given a hash output $h$, it is computationally infeasible to find the input message $m$.
+2. \textbf{Second pre-image resistance:} Given $m_1$, it is infeasible to find $m_2$ such that $H(m_1) = H(m_2)$.
+3. \textbf{Collision resistance:} It is infeasible to find any two distinct messages $m_1 \neq m_2$ that yield the same hash.
+
+\textbf{Application in System:}
+\begin{itemize}
+    \item \textit{Biometric Authentication:} Instead of storing raw fingerprints, the system hashes the biometric data. Authentication operates strictly on hash comparisons.
+    \item \textit{Blockchain Linking:} Every block's integrity is tied to the SHA-256 hash of the preceding block.
+    \item \textit{Anonymous Receipts:} The anonymous receipt issued to voters is a salted cryptographic hash, completely decoupling their identity from the public ledger.
+\end{itemize}
+
+\subsection{Paillier Homomorphic Encryption}
+Homomorphic encryption allows mathematical operations to be performed on ciphertext, which, when decrypted, yields the result of operations performed on the plaintext. The Paillier cryptosystem, invented by Pascal Paillier in 1999, is an asymmetric algorithm providing \textit{additive homomorphism}.
+
+\textbf{Key Generation:}
+\begin{enumerate}
+    \item Choose two large prime numbers $p$ and $q$.
+    \item Compute $n = p \cdot q$ and $\lambda = \text{lcm}(p-1, q-1)$.
+    \item Select a generator $g \in \mathbb{Z}^*_{n^2}$.
+    \item Ensure $n$ divides the order of $g$ by checking the existence of the modular multiplicative inverse $\mu = (L(g^\lambda \bmod n^2))^{-1} \bmod n$, where $L(x) = \frac{x-1}{n}$.
+    \item \textbf{Public Key:} $(n, g)$
+    \item \textbf{Private Key:} $(\lambda, \mu)$
+\end{enumerate}
+
+\textbf{Encryption:}
+To encrypt a message $m \in \mathbb{Z}_n$:
+\begin{enumerate}
+    \item Select random $r \in \mathbb{Z}^*_n$.
+    \item Compute ciphertext: $c = g^m \cdot r^n \bmod n^2$.
+\end{enumerate}
+
+\textbf{Decryption:}
+To decrypt ciphertext $c$:
+\begin{enumerate}
+    \item Compute plaintext: $m = L(c^\lambda \bmod n^2) \cdot \mu \bmod n$.
+\end{enumerate}
+
+\textbf{Additive Homomorphism Property:}
+The product of two ciphertexts decrypts to the sum of their plaintexts:
+$$ D(E(m_1) \cdot E(m_2) \bmod n^2) = m_1 + m_2 \bmod n $$
+In our system, votes are represented as matrices (e.g., Party A = [1, 0, 0, 0]). The backend multiplies the ciphertexts together. The Central Election Commission later decrypts this product to reveal the final tally, mathematically preventing any node from seeing individual votes.
+
+\subsection{Zero-Knowledge Proofs (ZKPs)}
+A Zero-Knowledge Proof allows a "Prover" to convince a "Verifier" that a mathematical statement is true, without revealing any additional information beyond the validity of the statement itself. 
+In electronic voting, a voter (Prover) encrypts their vote as $E(v)$. The network (Verifier) must accept the vote only if $v \in \{0, 1\}$ and the sum of the vote vector equals exactly 1. 
+
+\subsection{Proof of Work (PoW) consensus}
+To ensure the decentralized network reaches agreement without a trusted central coordinator, a Proof of Work algorithm is employed. To append a block of votes to the chain, a node must solve a computational puzzle by discovering a specific mathematical value such that the cryptographic hash of the block headers satisfies a predefined difficulty target. 
+
+% ---------------- 3. SYSTEM ARCHITECTURE ---------------- %
+\section{System Architecture}
+
+A fundamental innovation of this project is the \textbf{Booth-as-a-Node Architecture}. The system completely discards the traditional client-server model. Instead, it relies on a decentralized peer-to-peer (P2P) network where each physical voting booth operates as an independent, fully-synchronized consensus node. 
+
+In this architecture, when a voter casts a ballot at a polling station (e.g., Booth 1), the physical machine itself computes the cryptography, solves the Proof-of-Work puzzle, and acts as a blockchain miner. Once the block is mathematically solved, Booth 1 broadcasts it horizontally to all other physical booths across the geographic precinct. This ensures that the physical voting infrastructure and the digital consensus infrastructure are inextricably linked, mathematically preventing any central server manipulation.
+
+\subsection{Data Structures \& Vote Vectors}
+The election consists of 4 voting options: Party A, Party B, Party C, and NOTA.
+A vote is represented as a unit vector. If a citizen votes for NOTA, the plaintext vector is:
+$$ V = [0, 0, 0, 1] $$
+This vector is encrypted element-wise using the Election Authority's Public Key:
+$$ E_{pub}(V) = [E(0), E(0), E(0), E(1)] $$
+
+\subsection{The Immutable Blockchain}
+The blockchain acts as a public bulletin board. Each node maintains a synchronized copy.
+A block contains the following JSON structure:
+The block structure consists of both metadata headers and a cryptographic payload. The headers include the block index, a timestamp, the mathematical solution discovered during the mining process, and the hash of the previous block, which inherently chains the ledger together. 
+
+The payload component is rigorously minimized to preserve anonymity; it strictly contains the salted anonymous receipt identifier, the array of the homomorphically encrypted vote, and the zero-knowledge proof. No plaintext voting intentions or identifiable voter information are ever committed to this structure.
+Because each block's structural integrity relies on the cryptographic hash of the preceding block, altering a historical vote breaks the cryptographic link, immediately alerting the network to the tampering.
+
+\subsection{State Management \& Anonymity}
+The system specifically separates Identity from the Ballot.
+1. \textbf{Database:} Knows \textit{who} voted, but not \textit{what} they voted for. (Maintains an internal state parameter to prevent double-voting).
+2. \textbf{Blockchain:} Knows \textit{what} was voted for (in encrypted form), but does not record \textit{who} voted. 
+
+
+% ---------------- 4. IMPLEMENTATION DETAILS ---------------- %
+\section{Implementation Details}
+
+The project employs modern software development paradigms to establish secure peer-to-peer network communication and provide an accessible interface for both voters and election officials.
+
+\subsection{Cryptographic Protocol Integration}
+The cryptographic layer of the system handles all underlying mathematical operations, securely executing the Paillier algorithm to ensure voter privacy.
+
+Instead of relying on decrypt-then-tally paradigms, the cryptographic module fundamentally operates on ciphertext. The tallying process involves an iterative aggregation where the system initializes a base vector of encrypted zeros. As the system iterates through the ledger, it utilizes the homomorphic additive property of the Paillier cryptosystem to multiply the ciphertexts together. This mathematical operation yields a single, encrypted aggregate vector representing the entire election's results. Only after this aggregation is complete does the Central Election Commission utilize the private key to perform a single decryption, revealing the final results for all candidates simultaneously.
+
+\subsection{Distributed Ledger Engine}
+The distributed ledger engine enforces the strict rules of the decentralized network. A core mechanism is the Proof-of-Work consensus algorithm. When a booth node attempts to secure a vote, the engine repeatedly hashes the block's headers, incrementing a mathematical target value until the resulting hash satisfies the network's predefined difficulty parameters. This computationally intensive puzzle ensures that generating blocks requires verifiable work, mathematically defending the network against coordinated attacks and ensuring that no single node can monopolize the consensus process.
+
+\subsection{Peer-to-Peer Network Architecture}
+The system initializes independent operational nodes representing individual voting booths. Upon successfully mining a block, a node identifies its active peers and broadcasts the verified cryptographic payload horizontally across the decentralized network.
+
+% ---------------- 5. SECURITY ANALYSIS ---------------- %
+\section{Security Analysis}
+
+\subsection{Preventing the Compromise of the Secret Ballot}
+Because the voter identity is strictly omitted from the distributed ledger payload, network eavesdroppers cannot deanonymize voters. Even if a malicious administrator inspects the database and the ledger simultaneously, they cannot map the voter's status to their anonymous receipt.
+
+\subsection{Protection against Malicious Tampering}
+The system's integrity is continually verified against unauthorized alterations. 
+If an attacker alters the encrypted ciphertexts of a previous block:
+1. The block's internal payload hash changes.
+2. The subsequent block's cryptographic pointer no longer matches.
+3. The consensus verification mechanism triggers a cryptographic failure protocol, immediately rejecting the manipulated ledger.
+
+\subsection{Protection against Double Voting}
+Once the mathematical proof is verified and the block is appended, the transaction finalizes and the central database is securely updated. If the same citizen attempts to authenticate at another booth, their updated voting status causes the system to terminate the session before the ballot interface is presented.
+
+% ---------------- 6. CONCLUSION & FUTURE WORK ---------------- %
+\section{Conclusion \& Future Work}
+
+\subsection{Conclusion}
+This project successfully demonstrates a highly secure, End-to-End Verifiable Electronic Voting architecture. By synthesizing Paillier Homomorphic Encryption for privacy-preserving arithmetic, SHA-256 for integrity and abstraction, and a Proof-of-Work blockchain for immutable decentralized consensus, the system mathematically eliminates the requirement for blind trust in central electoral authorities. The implementation successfully accommodates complex requirements like NOTA, real-time peer-to-peer block synchronization, and anonymous verification portals.
+
+\subsection{Future Enhancements}
+\begin{itemize}
+    \item \textbf{Transition to Proof-of-Stake (PoS):} To drastically reduce the computational energy footprint required by the current Proof-of-Work consensus.
+    \item \textbf{Elliptic Curve Cryptography (ECC):} Upgrading the Paillier implementation to an Elliptic Curve variant (e.g., BGN) to reduce ciphertext byte size and accelerate network transmission.
+    \item \textbf{Advanced ZKP Implementation:} Upgrading the mock ZKP module to a fully interactive Bulletproofs or zk-SNARKs framework to mathematically guarantee ballot limits strictly on-chain.
+\end{itemize}
+
+% ---------------- REFERENCES ---------------- %
+\begin{thebibliography}{9}
+
+\bibitem{paillier}
+Pascal Paillier. \textit{Public-Key Cryptosystems Based on Composite Degree Residuosity Classes.} EUROCRYPT 1999.
+
+\bibitem{nakamoto}
+Satoshi Nakamoto. \textit{Bitcoin: A Peer-to-Peer Electronic Cash System.} 2008.
+
+\bibitem{chaum}
+David Chaum. \textit{Untraceable Electronic Mail, Return Addresses, and Digital Pseudonyms.} Communications of the ACM, 1981.
+
+\bibitem{adida}
+Ben Adida. \textit{Helios: Web-based Open-Audit Voting.} USENIX Security Symposium, 2008.
+
+\bibitem{cramer}
+Ronald Cramer, Rosario Gennaro, Berry Schoenmakers. \textit{A Secure and Optimally Efficient Multi-Authority Election Scheme.} European Transactions on Telecommunications, 1997.
+
+\bibitem{rivest}
+Ronald L. Rivest, Adi Shamir, Yael Tauman. \textit{How to Leak a Secret.} ASIACRYPT, 2001.
+
+\bibitem{zcash}
+Eli Ben-Sasson et al. \textit{Zerocash: Decentralized Anonymous Payments from Bitcoin.} IEEE Symposium on Security and Privacy, 2014. (For foundations on ZKPs).
+
+\bibitem{phe}
+\textit{Python-Paillier Library Documentation}, N1 Analytics.
+
+\end{thebibliography}
+
+\end{document}

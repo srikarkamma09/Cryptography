@@ -1,0 +1,7 @@
+venv/
+__pycache__/
+backend/__pycache__/
+*.pyc
+.DS_Store
+.pytest_cache/
+backend/shared_keys.json

@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Verify Vote Receipt</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/static/style.css">
+    <script src="/static/network.js"></script>
+    <style>
+        .result-box { margin-top: 2rem; padding: 1.5rem; background: #f8fafc; border: 1px solid var(--border-color); border-radius: 8px; }
+        .result-box.success { border-color: #10b981; background: #ecfdf5; }
+        .result-box.error { border-color: #ef4444; background: #fef2f2; }
+        .voter-id-display { font-size: 1.5rem; font-weight: 700; color: var(--text-dark); margin-top: 0.5rem; }
+    </style>
+</head>
+<body>
+    <header class="gov-header">
+        <div class="header-content">
+            <div class="logo">
+                <div class="logo-text">
+                    <h1>Department of Elections</h1>
+                    <span>Vote Verification Portal</span>
+                </div>
+            </div>
+            <nav class="top-nav">
+                <a href="/">Election Booth</a>
+            </nav>
+        </div>
+    </header>
+
+    <main class="container" style="margin-top: 3rem;">
+        <section class="card">
+            <h3>Verify Your Vote</h3>
+            <p>Enter your anonymous Receipt ID below to cryptographically verify that your vote was successfully recorded on the blockchain.</p>
+            
+            <div class="form-group" style="margin-top: 1.5rem;">
+                <div class="input-field">
+                    <label for="receipt-input">Receipt ID</label>
+                    <input type="text" id="receipt-input" placeholder="e.g. 1f780c9926bdce..." required>
+                </div>
+                <button id="verify-btn" class="btn primary-btn btn-full">Verify Receipt</button>
+            </div>
+            
+            <div id="result-container" class="result-box hidden">
+                <!-- Populated dynamically -->
+            </div>
+        </section>
+    </main>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const verifyBtn = document.getElementById('verify-btn');
+            const receiptInput = document.getElementById('receipt-input');
+            const resultContainer = document.getElementById('result-container');
+
+            verifyBtn.addEventListener('click', async () => {
+                const rid = receiptInput.value.trim();
+                
+                if(!rid) {
+                    resultContainer.className = 'result-box error';
+                    resultContainer.innerHTML = `<h4 style="color: #ef4444;">Error</h4><p>Please enter a Receipt ID.</p>`;
+                    resultContainer.classList.remove('hidden');
+                    return;
+                }
+
+                verifyBtn.innerText = "Verifying...";
+                verifyBtn.disabled = true;
+
+                try {
+                    const res = await fetch('/api/verify_receipt', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ receipt_id: rid })
+                    });
+                    
+                    const data = await res.json();
+                    
+                    if(res.ok) {
+                        resultContainer.className = 'result-box success';
+                        resultContainer.innerHTML = `
+                            <div style="display: flex; align-items: center; gap: 0.5rem; color: #10b981; margin-bottom: 0.5rem;">
+                                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+                                <h4>Vote Successfully Verified!</h4>
+                            </div>
+                            <p>Your vote has been cryptographically secured and is permanently recorded on the blockchain.</p>
+                            <p style="margin-top: 0.5rem; font-size: 0.9rem; color: #64748b;">${data.message}</p>
+                        `;
+                    } else {
+                        resultContainer.className = 'result-box error';
+                        resultContainer.innerHTML = `<h4 style="color: #ef4444;">Verification Failed</h4><p>${data.message}</p>`;
+                    }
+                } catch(err) {
+                    resultContainer.className = 'result-box error';
+                    resultContainer.innerHTML = `<h4 style="color: #ef4444;">Network Error</h4><p>Could not connect to the verification node.</p>`;
+                } finally {
+                    resultContainer.classList.remove('hidden');
+                    verifyBtn.innerText = "Verify Receipt";
+                    verifyBtn.disabled = false;
+                }
+            });
+        });
+    </script>
+</body>
+</html>
